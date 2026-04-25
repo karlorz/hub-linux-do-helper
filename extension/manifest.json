@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "HUB Marketplace Free First",
+  "version": "1.2.0",
+  "description": "Adds a 'Free first' sort option to the HUB Marketplace Channel Hub, showing free channels at the top across all pages.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://hub.linux.do/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://hub.linux.do/marketplace*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
