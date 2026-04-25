@@ -2,7 +2,66 @@
 // Handles chrome.scripting.executeScript for MAIN world injection
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === 'startGuard') {
+  if (msg.type === 'attachHandlers') {
+    const tabId = sender.tab?.id;
+    if (!tabId) return;
+    sendResponse({ ok: true });
+    chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'MAIN',
+      func: function () {
+        if (window._hubHandlersAttached) return;
+        var nativeRow = document.querySelector('table tbody tr:not([data-cloned-from-other-page="true"])');
+        if (!nativeRow) return;
+        var nativeBtn = nativeRow.querySelector('button');
+        if (!nativeBtn) return;
+        var fk = Object.keys(nativeBtn).find(function(k) { return k.startsWith('__reactFiber'); });
+        if (!fk) return;
+        var fiber = nativeBtn[fk];
+        var p = fiber;
+        var onOpenPricing, onCreateApiKey;
+        for (var j = 0; j < 10 && p; j++) {
+          if (p.memoizedProps && p.memoizedProps.onOpenPricing) {
+            onOpenPricing = p.memoizedProps.onOpenPricing;
+            onCreateApiKey = p.memoizedProps.onCreateApiKey;
+            break;
+          }
+          p = p.return;
+        }
+        if (!onOpenPricing || !onCreateApiKey) {
+          console.warn('[hub-free] Could not find onOpenPricing/onCreateApiKey handlers');
+          return;
+        }
+
+        var actions = [
+          ['View Pricing', onOpenPricing],
+          ['Create API Key', onCreateApiKey]
+        ];
+        var cloned = document.querySelectorAll('table tbody tr[data-cloned-from-other-page="true"]');
+        var attached = 0;
+        for (var k = 0; k < cloned.length; k++) {
+          var row = cloned[k];
+          var idP = (row.querySelector('td') || {}).querySelector('p.text-muted-foreground');
+          var cid = idP ? idP.textContent.trim().replace('#', '') : '';
+          if (!cid) continue;
+          var channel = { id: 'gid://axonhub/Channel/' + cid };
+          var btns = row.querySelectorAll('button');
+          for (var b = 0; b < btns.length; b++) {
+            var text = btns[b].textContent.trim();
+            for (var a = 0; a < actions.length; a++) {
+              if (text.indexOf(actions[a][0]) !== -1) {
+                (function(btn, handler, ch) { btn.addEventListener('click', function() { handler(ch); }); })(btns[b], actions[a][1], channel);
+                attached++;
+                break;
+              }
+            }
+          }
+        }
+        console.log('[hub-free] Attached ' + attached + ' handlers to ' + cloned.length + ' cloned rows');
+        window._hubHandlersAttached = true;
+      }
+    }).catch(function(e) { console.warn('[hub-free bg] attachHandlers failed:', e.message); });
+  } else if (msg.type === 'startGuard') {
     const tabId = sender.tab?.id;
     if (!tabId) return;
     chrome.scripting.executeScript({
@@ -49,6 +108,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       world: 'MAIN',
       func: function () {
         if (window._hubStopGuard) window._hubStopGuard();
+        window._hubHandlersAttached = false;
       }
     }).catch(() => {});
   }

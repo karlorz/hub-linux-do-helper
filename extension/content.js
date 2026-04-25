@@ -167,10 +167,10 @@ async function scanAllPagesForFreeRows() {
 
 // --- Build a TR element from stored row data ---
 
-function buildFreeRow(rowData) {
+function buildFreeRow(data) {
   const tr = document.createElement('tr');
   tr.className = 'hub-free-item';
-  for (const cellHtml of rowData.rowData) {
+  for (const cellHtml of data.rowData) {
     const td = document.createElement('td');
     td.innerHTML = cellHtml;
     tr.appendChild(td);
@@ -460,6 +460,11 @@ async function toggleFreeFirst() {
       // MAIN-world guard is kept for debugging/verification from page context.
       startScrollFixGuard();
       chrome.runtime.sendMessage({ type: 'startGuard' });
+
+      // Must run in MAIN world to access React fiber props.
+      setTimeout(() => {
+        chrome.runtime.sendMessage({ type: 'attachHandlers' });
+      }, 500);
     }
 
     btn.textContent = `${SORT_LABEL} (${freeRowData.length} free from ${pagesScanned} pages)`;
