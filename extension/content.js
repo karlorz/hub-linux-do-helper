@@ -61,20 +61,25 @@ function getFirstCellText() {
   return document.querySelector('table tbody tr td')?.textContent?.trim();
 }
 
-function waitForPageChange(oldFirstCell, timeout = 5000) {
+function waitForPageChange(oldFirstCell, timeout = 10000) {
   return new Promise((resolve) => {
-    const start = Date.now();
-    const check = () => {
-      const current = getFirstCellText();
-      if (current && current !== oldFirstCell) {
-        resolve();
-      } else if (Date.now() - start > timeout) {
-        resolve();
-      } else {
-        setTimeout(check, 200);
-      }
-    };
-    setTimeout(check, 300);
+    const timer = setTimeout(resolve, timeout);
+    const tbody = document.querySelector('table tbody');
+    if (!tbody) { clearTimeout(timer); resolve(); return; }
+
+    let debounce = null;
+    const obs = new MutationObserver(() => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        const current = getFirstCellText();
+        if (current && current !== oldFirstCell) {
+          clearTimeout(timer);
+          obs.disconnect();
+          resolve();
+        }
+      }, 150);
+    });
+    obs.observe(tbody, { childList: true, subtree: true, characterData: true });
   });
 }
 
@@ -509,8 +514,11 @@ async function init() {
   const channelTab = [...document.querySelectorAll('[role="tab"]')]
     .find(t => t.textContent?.includes("Channel Hub"));
 
-  if (channelTab) {
+  if (channelTab && channelTab.getAttribute("aria-selected") === "true") {
     injectToggleButton();
+    watchForChanges();
+  } else if (channelTab) {
+    chrome.runtime.sendMessage({ type: 'clickChannelTab' });
     watchForChanges();
   } else {
     document.querySelectorAll('[role="tab"]').forEach(tab => {

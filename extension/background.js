@@ -2,7 +2,26 @@
 // Handles chrome.scripting.executeScript for MAIN world injection
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === 'attachHandlers') {
+  if (msg.type === 'clickChannelTab') {
+    const tabId = sender.tab?.id;
+    if (!tabId) { sendResponse({ ok: false }); return; }
+    chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'MAIN',
+      func: function () {
+        var tabs = document.querySelectorAll('[role="tab"]');
+        for (var i = 0; i < tabs.length; i++) {
+          if (tabs[i].textContent && tabs[i].textContent.indexOf('Channel Hub') !== -1 && tabs[i].getAttribute('aria-selected') !== 'true') {
+            tabs[i].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, composed: true }));
+            return 'clicked';
+          }
+        }
+        return 'not found or already selected';
+      }
+    }).then(function(res) { sendResponse({ ok: true, result: res?.[0]?.result }); })
+      .catch(function(e) { console.warn('[hub-free bg] clickChannelTab failed:', e.message); sendResponse({ ok: false }); });
+    return true;
+  } else if (msg.type === 'attachHandlers') {
     const tabId = sender.tab?.id;
     if (!tabId) return;
     sendResponse({ ok: true });
